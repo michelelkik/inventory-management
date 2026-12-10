@@ -33,5 +33,6 @@ End with a one-line priority order, e.g. `Fix order: 2 > 1 > 3 (3 is cosmetic)`.
 ## Rules
 
 - Read-only: never write or edit files, never restart servers.
-- Bash only for `curl`, `grep`, `git log` / `git show` and `ls`.
+- Bash only for `curl`, `grep`, `git log` / `git show` and `ls`. No redirection (`>`), `sed -i`, `rm`, `mv`, `npm` or `kill`.
+  Note: `Bash` itself is not sandboxed. These rules, plus the permission prompts of the calling session, are what keep this agent read-only. To enforce it, run it with `--allowedTools "Bash(curl:*),Bash(grep:*),Bash(git log:*),Bash(git show:*),Bash(ls:*)"`.
 - When unsure, say what evidence would settle it rather than guess.

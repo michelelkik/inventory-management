@@ -1260,7 +1260,7 @@ export default {
 .po-button.create:hover {
   background: var(--accent-ink);
   transform: translateY(-1px);
-  box-shadow: 0 2px 4px rgba(79, 70, 229, 0.3);
+  box-shadow: 0 2px 4px color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
 .po-button.view {

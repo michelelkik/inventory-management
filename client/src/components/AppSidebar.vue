@@ -157,8 +157,30 @@ export default {
       }
     }
 
+    // Element that had focus before the drawer opened (the ☰ button); focus returns there on close.
+    let returnFocusEl = null
+
     const onKeydown = (e) => {
-      if (e.key === 'Escape' && props.open) close()
+      if (!props.open || mode.value !== 'drawer') return
+      if (e.key === 'Escape') {
+        close()
+        return
+      }
+      // Focus trap: while the drawer is open, Tab and Shift+Tab cycle inside it.
+      if (e.key === 'Tab' && sidebarEl.value) {
+        const focusables = sidebarEl.value.querySelectorAll('a[href], button:not([disabled])')
+        if (!focusables.length) return
+        const first = focusables[0]
+        const last = focusables[focusables.length - 1]
+        const inside = sidebarEl.value.contains(document.activeElement)
+        if (e.shiftKey && (document.activeElement === first || !inside)) {
+          e.preventDefault()
+          last.focus()
+        } else if (!e.shiftKey && (document.activeElement === last || !inside)) {
+          e.preventDefault()
+          first.focus()
+        }
+      }
     }
 
     const mqDrawer = window.matchMedia ? window.matchMedia('(max-width: 767.98px)') : null
@@ -174,10 +196,16 @@ export default {
       () => props.open,
       (isOpen) => {
         if (isOpen && mode.value === 'drawer') {
+          returnFocusEl = document.activeElement
           nextTick(() => {
             const first = sidebarEl.value && sidebarEl.value.querySelector('.sidebar-link')
             if (first) first.focus()
           })
+        } else if (!isOpen && returnFocusEl) {
+          // Return focus to the opener (Escape, backdrop click, or route change)
+          const el = returnFocusEl
+          returnFocusEl = null
+          if (document.body.contains(el)) nextTick(() => el.focus())
         }
       }
     )

@@ -168,8 +168,8 @@ const selectLanguage = (locale) => {
 }
 
 .dropdown-item.active {
-  background: #eff6ff;
-  color: #2563eb;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
 }
 
 .language-name {
@@ -177,7 +177,10 @@ const selectLanguage = (locale) => {
 }
 
 .check-icon {
-  color: #2563eb;
+  color: var(--accent);
   flex-shrink: 0;
+}
+@media (max-width: 767.98px) {
+  .language-label { display: none; }
 }
 </style>

@@ -1,0 +1,70 @@
+name: Claude Code Review
+
+# Gate: every PR to main gets a Claude review.
+# The job fails (blocks merge via branch protection) unless Claude's verdict is PASS.
+# Runs on the repo's own GITHUB_TOKEN, so no GitHub App is needed.
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  claude-review:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Claude review
+        id: review
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            Review this pull request against CLAUDE.md and client/CLAUDE.md / server/CLAUDE.md.
+            Focus, in order: 1 correctness bugs, 2 security, 3 broken project rules, 4 missing tests for changed logic.
+            Skip style nits unless a project rule names them.
+
+            Post inline comments for specific issues and ONE top-level summary comment shaped as:
+            - Verdict: PASS or BLOCK
+            - Blocking issues (numbered, file:line, one line each)
+            - Non-blocking notes (max 5)
+
+            BLOCK only for: a bug that breaks behaviour, a security issue, a secret or credential in the diff,
+            or a violation of a rule marked MANDATORY / ALWAYS in CLAUDE.md. Everything else is PASS with notes.
+            Return the same verdict in the structured output.
+          claude_args: |
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
+            --json-schema '{"type":"object","properties":{"verdict":{"type":"string","enum":["PASS","BLOCK"]},"blocking_issues":{"type":"integer","minimum":0}},"required":["verdict","blocking_issues"]}'
+
+      - name: Enforce verdict
+        env:
+          RESULT: ${{ steps.review.outputs.structured_output }}
+        run: |
+          echo "Structured output: $RESULT"
+          VERDICT=$(echo "$RESULT" | jq -r '.verdict // empty' 2>/dev/null || true)
+          if [ "$VERDICT" = "PASS" ]; then
+            echo "Claude verdict: PASS"
+          elif [ "$VERDICT" = "BLOCK" ]; then
+            echo "::error::Claude verdict: BLOCK ($(echo "$RESULT" | jq -r '.blocking_issues') blocking issues). See the review comment."
+            exit 1
+          else
+            echo "::error::No verdict returned by Claude (fail closed). Re-run the job."
+            exit 1
+          fi

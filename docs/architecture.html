@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Inventory Management: Architecture</title>
+<meta name="claude:search" content="Architecture map of a full-stack inventory management demo app built with Vue 3 and FastAPI. Readers tap stacked layers and a numbered request stream to see how a filter change travels from the browser to JSON data and back. Also shows screens mapped to API endpoints, gaps found in the code, and where each setting lives. A top-down system diagram and codebase explainer.">
+
+<style>
+  :root{--ink:#0f172a;--mute:#64748b;--line:#e2e8f0;--bg:#f8fafc;--card:#fff;--soft:#f1f5f9;
+        --you:#f59e0b;--fe:#10b981;--be:#3b82f6;--data:#8b5cf6;--warn:#ef4444}
+  *{box-sizing:border-box}
+  body{margin:0;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;color:var(--ink);background:var(--bg)}
+  main{max-width:860px;margin:0 auto;padding:28px 18px 80px}
+  h1{font-size:28px;margin:0}
+  h2{font-size:21px;margin:56px 0 6px;display:flex;gap:10px;align-items:center}
+  h2 .num{background:var(--ink);color:#fff;border-radius:8px;padding:0 9px;font-size:15px}
+  .cap{color:var(--mute);margin:0 0 16px;font-size:14px}
+  code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--soft);padding:1px 6px;border-radius:4px}
+  a{color:var(--be);text-decoration:none}
+
+  /* top strip */
+  .next{margin:14px 0 0;background:var(--ink);color:#fff;border-radius:10px;padding:10px 14px;font-size:15px}
+  .next b{color:#fbbf24}
+  .outline{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 6px;padding:0;list-style:none;counter-reset:o}
+  .outline li{counter-increment:o}
+  .outline a{display:block;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:14px;color:var(--ink)}
+  .outline a::before{content:counter(o) "  ";font-weight:700;color:var(--be)}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mute);margin-top:8px}
+  .legend span{display:flex;align-items:center;gap:6px}
+  .dot{width:11px;height:11px;border-radius:50%;display:inline-block}
+
+  /* layered stack (level 0) */
+  .stack{display:flex;flex-direction:column;align-items:stretch}
+  .layer{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--c);border-radius:12px;padding:14px 16px;cursor:pointer;transition:box-shadow .15s}
+  .layer:hover{box-shadow:0 2px 10px rgba(15,23,42,.08)}
+  .lh{display:flex;align-items:center;gap:12px}
+  .lh .ico{width:38px;height:38px;border-radius:10px;background:var(--c);color:#fff;display:grid;place-items:center;font-weight:800;font-size:15px;flex:none}
+  .lh .t{flex:1}
+  .lh .t b{font-size:17px;display:block}
+  .lh .t small{color:var(--mute);font-size:13.5px}
+  .chev{color:var(--mute);transition:transform .2s;font-size:14px}
+  .layer.open .chev{transform:rotate(180deg)}
+  .ld{max-height:0;overflow:hidden;transition:max-height .3s}
+  .layer.open .ld{max-height:420px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;padding-top:12px}
+  .chip{font-size:12.5px;background:var(--soft);border-radius:6px;padding:3px 9px;color:#334155}
+  .chip b{color:var(--ink)}
+  .conn{display:flex;justify-content:center;gap:28px;padding:4px 0;font-size:12.5px;color:var(--mute)}
+  .conn .down{color:var(--ink);font-weight:600}
+  .conn .up{color:var(--mute)}
+  .boot{border-style:dashed}
+
+  /* stream (level 1) */
+  .stream{position:relative;padding-left:44px}
+  .stream::before{content:"";position:absolute;left:17px;top:10px;bottom:10px;width:3px;background:linear-gradient(var(--you),var(--fe),var(--be),var(--be),var(--fe),var(--you));border-radius:2px}
+  .stn{position:relative;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:0 0 10px;cursor:pointer}
+  .stn .b{position:absolute;left:-44px;top:8px;width:36px;height:36px;border-radius:50%;background:var(--c);color:#fff;font-weight:800;display:grid;place-items:center;border:3px solid var(--bg)}
+  .stn .hd{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+  .stn .hd b{font-size:16px}
+  .stn .hd code{flex:none}
+  .stn small{color:var(--mute);display:block;font-size:13.5px}
+  .stn .ld ul{margin:8px 0 2px}
+  .stn.open .ld{max-height:300px}
+  .turn{margin:-2px 0 10px -44px;font-size:12.5px;color:var(--mute);padding-left:4px}
+
+  /* tree */
+  ul.tree{list-style:none;padding-left:16px;margin:6px 0}
+  ul.tree li{position:relative;padding:3px 0 3px 16px;font-size:14px}
+  ul.tree li::before{content:"";position:absolute;left:0;top:0;bottom:0;border-left:1.5px solid #cbd5e1}
+  ul.tree li::after{content:"";position:absolute;left:0;top:15px;width:11px;border-top:1.5px solid #cbd5e1}
+  ul.tree li:last-child::before{height:15px;bottom:auto}
+  .br{display:inline-block;min-width:26px;font-weight:700;font-size:12.5px;color:var(--be)}
+  .dim{opacity:.45}
+  .root{font-weight:700;font-size:14px;margin-top:6px}
+
+  /* screens → endpoints */
+  .flowrow{display:flex;align-items:center;gap:10px;margin:0 0 8px;flex-wrap:wrap}
+  .scr{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--fe);border-radius:8px;padding:6px 12px;min-width:150px;font-weight:600;font-size:14.5px}
+  .scr small{display:block;font-weight:400;color:var(--mute);font-size:12px}
+  .arrow{color:var(--mute);font-size:18px}
+  .ep{font:12.5px ui-monospace,Menlo,monospace;background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;border-radius:6px;padding:3px 8px}
+  .flt{font-size:11.5px;border-radius:999px;padding:2px 8px;background:#ecfdf5;color:#047857}
+  .flt.no{background:var(--soft);color:var(--mute)}
+  .warnchip{background:#fef2f2;color:#b91c1c;border-color:#fecaca}
+
+  /* gaps */
+  .gap{display:flex;gap:12px;background:var(--card);border:1px solid var(--line);border-left:5px solid var(--warn);border-radius:10px;padding:10px 14px;margin:0 0 8px}
+  .gap .g{flex:none;width:28px;height:28px;border-radius:50%;background:var(--warn);color:#fff;display:grid;place-items:center;font-weight:800;font-size:13px}
+  .gap b{display:block;font-size:15px}
+  .gap small{color:var(--mute);font-size:13px}
+  .sev{font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;margin-left:6px;vertical-align:2px}
+  .sev.hi{background:#fee2e2;color:#b91c1c}.sev.lo{background:var(--soft);color:var(--mute)}
+
+  footer{margin-top:56px;color:var(--mute);font-size:12.5px;border-top:1px solid var(--line);padding-top:12px}
+  @media (max-width:520px){.scr{min-width:0;width:100%}.arrow{display:none}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Inventory Management: Architecture</h1>
+  <div class="next"><b>Start here:</b> tap any coloured layer in section 1. It opens what lives inside.</div>
+
+  <ol class="outline">
+    <li><a href="#s1">The system, top-down</a></li>
+    <li><a href="#s2">One request, as a stream</a></li>
+    <li><a href="#s3">Screens to endpoints</a></li>
+    <li><a href="#s4">Gaps found</a></li>
+    <li><a href="#s5">Where to change things</a></li>
+  </ol>
+  <div class="legend">
+    <span><i class="dot" style="background:var(--you)"></i>You, in the browser</span>
+    <span><i class="dot" style="background:var(--fe)"></i>Frontend · Vue 3 · :3000</span>
+    <span><i class="dot" style="background:var(--be)"></i>Backend · FastAPI · :8001</span>
+    <span><i class="dot" style="background:var(--data)"></i>Data · JSON in memory</span>
+    <span><i class="dot" style="background:var(--warn)"></i>Gap</span>
+  </div>
+
+  <!-- 1 · LEVEL 0 -->
+  <h2 id="s1"><span class="num">1</span>The system, top-down</h2>
+  <p class="cap">Requests flow down, answers flow back up. No database: data is read once at start.</p>
+  <div class="stack">
+    <div class="layer" style="--c:var(--you)">
+      <div class="lh"><span class="ico">You</span><div class="t"><b>Browser</b><small>6 screens · 4 filters · EN / JA</small></div><span class="chev">▼</span></div>
+      <div class="ld"><div class="chips">
+        <span class="chip"><b>open</b> localhost:3000</span><span class="chip"><b>filters</b> period · warehouse · category · status</span><span class="chip"><b>detail</b> click a row → modal</span>
+      </div></div>
+    </div>
+    <div class="conn"><span class="down">↓ click / filter</span><span class="up">↑ charts redraw</span></div>
+
+    <div class="layer" style="--c:var(--fe)">
+      <div class="lh"><span class="ico">FE</span><div class="t"><b>Frontend · Vue 3 + Vite</b><small>client/src · 7 views · 9 components · 3 composables</small></div><span class="chev">▼</span></div>
+      <div class="ld"><div class="chips">
+        <span class="chip"><b>router</b> main.js</span><span class="chip"><b>shared filters</b> composables/useFilters.js</span><span class="chip"><b>all HTTP</b> api.js (Axios)</span><span class="chip"><b>i18n</b> useI18n.js · locales/</span><span class="chip"><b>charts</b> hand-made SVG</span><span class="chip"><b>fake user</b> useAuth.js</span>
+      </div></div>
+    </div>
+    <div class="conn"><span class="down">↓ HTTP GET /api/…?filters</span><span class="up">↑ JSON</span></div>
+
+    <div class="layer" style="--c:var(--be)">
+      <div class="lh"><span class="ico">BE</span><div class="t"><b>Backend · FastAPI</b><small>server/main.py · 15 routes · Pydantic models</small></div><span class="chev">▼</span></div>
+      <div class="ld"><div class="chips">
+        <span class="chip"><b>filter</b> apply_filters · filter_by_month</span><span class="chip"><b>validate</b> response_model</span><span class="chip"><b>run</b> uv run python main.py</span><span class="chip"><b>tests</b> tests/backend (pytest)</span>
+      </div></div>
+    </div>
+    <div class="conn"><span class="down">↓ read lists</span><span class="up">↑ Python dicts</span></div>
+
+    <div class="layer boot" style="--c:var(--data)">
+      <div class="lh"><span class="ico">DB</span><div class="t"><b>Data · 7 JSON files</b><small>server/data · loaded once by mock_data.py · read-only</small></div><span class="chev">▼</span></div>
+      <div class="ld"><div class="chips">
+        <span class="chip"><b>250</b> orders</span><span class="chip"><b>32</b> inventory items</span><span class="chip"><b>56</b> transactions</span><span class="chip"><b>9</b> demand forecasts</span><span class="chip"><b>4</b> backlog items</span><span class="chip"><b>regenerate</b> generate_data.py</span>
+      </div></div>
+    </div>
+  </div>
+
+  <!-- 2 · LEVEL 1 -->
+  <h2 id="s2"><span class="num">2</span>One request, as a stream</h2>
+  <p class="cap">You change a filter on the Dashboard. Tap a step to see its branches.</p>
+  <div class="stream" id="stream"></div>
+
+  <!-- 3 -->
+  <h2 id="s3"><span class="num">3</span>Screens to endpoints</h2>
+  <p class="cap">Green pill = the filters that screen sends. Grey = it ignores filters.</p>
+  <div class="flowrow"><div class="scr">Dashboard<small>/</small></div><span class="arrow">→</span><span class="ep">/dashboard/summary</span><span class="ep">/orders</span><span class="ep">/inventory</span><span class="ep">/backlog</span><span class="flt">all 4 filters</span></div>
+  <div class="flowrow"><div class="scr">Orders<small>/orders</small></div><span class="arrow">→</span><span class="ep">/orders</span><span class="ep">/orders/{id}</span><span class="flt">all 4 filters</span></div>
+  <div class="flowrow"><div class="scr">Inventory<small>/inventory</small></div><span class="arrow">→</span><span class="ep">/inventory</span><span class="ep">/inventory/{id}</span><span class="flt">warehouse · category</span></div>
+  <div class="flowrow"><div class="scr">Spending<small>/spending</small></div><span class="arrow">→</span><span class="ep">/spending/summary · monthly · categories · transactions</span><span class="flt no">no filters</span></div>
+  <div class="flowrow"><div class="scr">Demand<small>/demand</small></div><span class="arrow">→</span><span class="ep">/demand</span><span class="flt no">no filters</span></div>
+  <div class="flowrow"><div class="scr" style="border-left-color:var(--warn)">Reports<small>/reports · bug bounty page</small></div><span class="arrow">→</span><span class="ep warnchip">/reports/quarterly</span><span class="ep warnchip">/reports/monthly-trends</span><span class="flt no">no filters · skips api.js</span></div>
+
+  <!-- 4 -->
+  <h2 id="s4"><span class="num">4</span>Gaps found</h2>
+  <p class="cap">Found while mapping. Ranked by how likely they bite you in the workshop.</p>
+  <div class="gap"><span class="g">1</span><div><b>Frontend calls <code>/api/tasks</code>, backend has no such route <span class="sev hi">404</span></b><small>client/src/api.js:77 → used at App.vue:91 · falls back to the fake user's tasks</small></div></div>
+  <div class="gap"><span class="g">2</span><div><b>Reports skips api.js, hard-codes the URL <span class="sev hi">step 13</span></b><small>views/Reports.vue:156 and :162 · the API address now lives in 2 places</small></div></div>
+  <div class="gap"><span class="g">3</span><div><b><code>/api/purchase-orders</code> calls, no backend route <span class="sev lo">unused</span></b><small>client/src/api.js:97-104 · model exists in main.py, route does not</small></div></div>
+  <div class="gap"><span class="g">4</span><div><b><code>Backlog.vue</code> has no route <span class="sev lo">unreachable</span></b><small>client/src/main.js:13-20 · backlog only shows inside the Dashboard</small></div></div>
+  <div class="gap"><span class="g">5</span><div><b>CORS open to every origin <span class="sev lo">demo only</span></b><small>server/main.py:52 · allow_origins=["*"]</small></div></div>
+
+  <!-- 5 -->
+  <h2 id="s5"><span class="num">5</span>Where to change things</h2>
+  <p class="cap">One tree per layer. Each leaf ends in its file and line.</p>
+  <div class="root" style="color:var(--fe)">Frontend</div>
+  <ul class="tree">
+    <li><span class="br">5.1</span>Port 3000 → <code>client/vite.config.js:7</code></li>
+    <li><span class="br">5.2</span>API address → <code>client/src/api.js:3</code> + <code>Reports.vue:156</code></li>
+    <li><span class="br">5.3</span>Screens and paths → <code>client/src/main.js:13-20</code></li>
+    <li><span class="br">5.4</span>Filter defaults → <code>composables/useFilters.js:4-7</code></li>
+  </ul>
+  <div class="root" style="color:var(--be)">Backend</div>
+  <ul class="tree">
+    <li><span class="br">5.5</span>Port 8001 → <code>server/main.py:309</code></li>
+    <li><span class="br">5.6</span>Quarter → months → <code>server/main.py:10</code></li>
+    <li><span class="br">5.7</span>CORS → <code>server/main.py:52</code></li>
+  </ul>
+  <div class="root" style="color:var(--data)">Data</div>
+  <ul class="tree">
+    <li><span class="br">5.8</span>Which files load → <code>server/mock_data.py:21-36</code></li>
+    <li><span class="br">5.9</span>The sample data → <code>server/generate_data.py</code> writes <code>server/data/</code></li>
+  </ul>
+
+  <footer>
+    Read from the repo on 2026-12-10, branch <code>new_features</code>: main.py, mock_data.py, api.js, main.js, useFilters.js, vite.config.js, App.vue, views. Counts from <code>wc -l</code> and the JSON files. Gap 1 effect read from App.vue code, not tested in a browser. Workshop step 5.
+  </footer>
+</main>
+
+<script>
+(function(){
+  var C={you:"var(--you)",fe:"var(--fe)",be:"var(--be)"};
+  var S=[
+    {c:"you",t:"You pick a filter",f:"FilterBar.vue",s:"Period, warehouse, category or status.",
+     b:[["1a","Value is 'all'","dropped from the URL"],["1b","Value set","becomes a query param"],["1c","Screen ignores filters (Spending, Demand, Reports)","nothing is sent",1]]},
+    {c:"fe",t:"Shared state updates",f:"useFilters.js",s:"4 refs shared by every screen.",
+     b:[["2a","Month picked","month=YYYY-MM"],["2b","Quarter picked","month=Q1..Q4"],["2c","Reset","all 4 back to 'all'"]]},
+    {c:"fe",t:"View calls api.js",f:"views/*.vue → api.js",s:"Builds the URL, sends it with Axios.",
+     b:[["3a","Normal screen","through api.js"],["3b","Reports","direct Axios, gap 2"],["3c","Tasks","/api/tasks, gap 1 → 404"]]},
+    {c:"be",t:"FastAPI filters",f:"main.py",s:"apply_filters, then filter_by_month, on in-memory lists.",turn:"crosses to the backend",
+     b:[["4a","Warehouse","exact match"],["4b","Category or status","case-insensitive match"],["4c","Unknown id","404"],["4d","Inventory + month","month ignored, no date field",1]]},
+    {c:"be",t:"Pydantic checks the answer",f:"response_model",s:"Shapes and validates the JSON.",
+     b:[["5a","Data matches model","200 + JSON"],["5b","JSON changed, model not","500: update the model"]]},
+    {c:"fe",t:"Vue computes",f:"computed()",s:"Totals and chart points derived from raw refs.",turn:"back in the browser",
+     b:[["6a","Data arrives","charts redraw"],["6b","Empty result","empty state"],["6c","Network error","console error, old data stays"]]},
+    {c:"you",t:"You see the update",f:"SVG charts · tables",s:"Click a row for a detail modal.",
+     b:[["7a","Click a row","detail modal"],["7b","Switch language","EN / JA labels, same data"]]}
+  ];
+  var el=document.getElementById("stream");
+  S.forEach(function(s,i){
+    if(s.turn){var t=document.createElement("div");t.className="turn";t.textContent="⇄ "+s.turn;el.appendChild(t);}
+    var d=document.createElement("div");d.className="stn";d.style.setProperty("--c",C[s.c]);
+    d.innerHTML='<span class="b">'+(i+1)+'</span><div class="hd"><b>'+s.t+'</b><code>'+s.f+'</code></div><small>'+s.s+'</small>'+
+      '<div class="ld"><ul class="tree">'+s.b.map(function(x){return '<li class="'+(x[3]?"dim":"")+'"><span class="br">'+x[0]+'</span>'+x[1]+' → '+x[2]+'</li>'}).join("")+'</ul></div>';
+    d.onclick=function(){d.classList.toggle("open")};
+    el.appendChild(d);
+  });
+  document.querySelectorAll(".layer").forEach(function(l){l.onclick=function(){l.classList.toggle("open")}});
+  document.querySelector(".layer").classList.add("open");
+})();
+</script>
+</body>
+</html>

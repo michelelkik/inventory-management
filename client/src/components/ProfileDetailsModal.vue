@@ -181,7 +181,7 @@ const formatDate = (dateString) => {
   width: 96px;
   height: 96px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%);
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-ink) 100%);
   color: white;
   display: flex;
   align-items: center;

@@ -329,8 +329,8 @@ const getSummaryCardClass = () => {
 }
 
 .summary-card.primary {
-  border-color: #bfdbfe;
-  background: #eff6ff;
+  border-color: color-mix(in srgb, var(--accent) 25%, var(--card));
+  background: var(--accent-soft);
 }
 
 .summary-card.success-card {
@@ -397,7 +397,7 @@ const getSummaryCardClass = () => {
 
 .info-value.total-value {
   font-size: 1.125rem;
-  color: #2563eb;
+  color: var(--accent);
   font-weight: 700;
 }
 

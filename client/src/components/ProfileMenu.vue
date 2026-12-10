@@ -142,7 +142,7 @@ const handleLogout = () => {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%);
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-ink) 100%);
   color: white;
   display: flex;
   align-items: center;
@@ -192,7 +192,7 @@ const handleLogout = () => {
   width: 48px;
   height: 48px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%);
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-ink) 100%);
   color: white;
   display: flex;
   align-items: center;
@@ -269,7 +269,7 @@ const handleLogout = () => {
 
 .task-badge {
   margin-left: auto;
-  background: #2563eb;
+  background: var(--accent);
   color: white;
   font-size: 0.75rem;
   font-weight: 600;
@@ -277,5 +277,8 @@ const handleLogout = () => {
   border-radius: 12px;
   min-width: 20px;
   text-align: center;
+}
+@media (max-width: 767.98px) {
+  .profile-name { display: none; }
 }
 </style>

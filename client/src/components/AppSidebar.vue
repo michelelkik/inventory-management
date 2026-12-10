@@ -76,12 +76,7 @@
   </aside>
 
   <Transition name="backdrop">
-    <div
-      v-if="mode === 'drawer' && open"
-      class="sidebar-backdrop"
-      aria-hidden="true"
-      @click="close"
-    ></div>
+    <div v-if="mode === 'drawer' && open" class="sidebar-backdrop" aria-hidden="true" @click="close"></div>
   </Transition>
 </template>
 
@@ -109,7 +104,13 @@ const NAV_ITEMS = [
   {
     to: '/reports',
     key: 'nav.reports',
-    paths: ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z', 'M14 2v6h6', 'M16 13H8', 'M16 17H8', 'M10 9H8']
+    paths: [
+      'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z',
+      'M14 2v6h6',
+      'M16 13H8',
+      'M16 17H8',
+      'M10 9H8'
+    ]
   }
 ]
 
@@ -190,7 +191,10 @@ export default {
       if (mode.value !== 'drawer') close()
     }
 
-    watch(() => route.path, () => close())
+    watch(
+      () => route.path,
+      () => close()
+    )
 
     watch(
       () => props.open,
@@ -252,7 +256,9 @@ export default {
   padding: 0.75rem;
   background: var(--card);
   border-right: 1px solid var(--line);
-  transition: width 200ms ease, transform 200ms ease;
+  transition:
+    width 200ms ease,
+    transform 200ms ease;
 }
 
 .app-sidebar.is-rail {
@@ -313,7 +319,9 @@ export default {
   font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
-  transition: background-color 200ms ease, color 200ms ease;
+  transition:
+    background-color 200ms ease,
+    color 200ms ease;
 }
 
 .sidebar-link:hover,
@@ -418,14 +426,18 @@ export default {
   width: var(--sidebar);
   transform: translateX(-100%);
   visibility: hidden;
-  transition: transform 200ms ease, visibility 0s linear 200ms;
+  transition:
+    transform 200ms ease,
+    visibility 0s linear 200ms;
 }
 
 .app-sidebar.is-drawer.is-open {
   transform: translateX(0);
   visibility: visible;
   box-shadow: 0 10px 30px rgba(15, 23, 42, 0.2);
-  transition: transform 200ms ease, visibility 0s;
+  transition:
+    transform 200ms ease,
+    visibility 0s;
 }
 
 .sidebar-backdrop {
